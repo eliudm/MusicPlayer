@@ -13,5 +13,7 @@ data class PlayerUiState(
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val shuffleEnabled: Boolean = false,
     val artworkVersion: Int = 0,
-    val unsupportedFormatMessage: String? = null
+    val unsupportedFormatMessage: String? = null,
+    val playbackSpeed: Float = 1.0f,
+    val playbackPitch: Float = 1.0f,
 )

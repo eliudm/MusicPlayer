@@ -11,4 +11,6 @@ sealed interface PlayerEvent {
     data object SkipPrevious : PlayerEvent
     data object ToggleShuffle : PlayerEvent
     data object CycleRepeat : PlayerEvent
+    data class SetSpeed(val speed: Float) : PlayerEvent
+    data class SetPitch(val pitch: Float) : PlayerEvent
 }
