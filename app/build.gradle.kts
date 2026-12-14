@@ -11,13 +11,22 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.musicplayer"
+        applicationId = "com.sautiva.musicplayer"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
+        targetSdk = 36
+        versionCode = 6
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("C:\\Users\\Administrator\\Desktop\\musicplayer-release.jks")
+            storePassword = "Cdr40bips@"
+            keyAlias = "sautiva"
+            keyPassword = "Cdr40bips@"
+        }
     }
 
     buildTypes {
@@ -33,16 +42,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release")
-        }
-    }
-
-    signingConfigs {
-        create("release") {
-            storeFile = System.getenv("KEYSTORE_PATH")?.let { file(it) }
-            storePassword = System.getenv("KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("KEY_ALIAS")
-            keyPassword = System.getenv("KEY_PASSWORD")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -68,6 +68,7 @@ configurations.all {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
