@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.musicplayer.domain.model.AutoDjMode
+import com.example.musicplayer.domain.model.DjTransitionEffect
 import com.example.musicplayer.domain.model.GestureAction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +44,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     }
 
     val colorThemeId: Flow<String> = context.dataStore.data.map { prefs ->
-        prefs[KEY_COLOR_THEME] ?: "purple_haze"
+        prefs[KEY_COLOR_THEME] ?: "vinyl_warm"
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -53,7 +55,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         context.dataStore.edit { it[KEY_PAUSE_ON_DETACH] = enabled }
     }
 
-    val skinId: Flow<String> = context.dataStore.data.map { it[KEY_SKIN] ?: "modern" }
+    val skinId: Flow<String> = context.dataStore.data.map { it[KEY_SKIN] ?: "vinyl" }
 
     suspend fun setSkinId(id: String) {
         context.dataStore.edit { it[KEY_SKIN] = id }
@@ -132,10 +134,67 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     // ── Auto-DJ ───────────────────────────────────────────────────────────────
 
     private val KEY_AUTO_DJ = booleanPreferencesKey("auto_dj_enabled")
+    private val KEY_AUTO_DJ_MODE = stringPreferencesKey("auto_dj_mode")
+    private val KEY_AUTO_DJ_DEPTH = androidx.datastore.preferences.core.intPreferencesKey("auto_dj_queue_depth")
 
     val autoDjEnabled: Flow<Boolean> =
         context.dataStore.data.map { it[KEY_AUTO_DJ] ?: false }
 
+    val autoDjMode: Flow<AutoDjMode> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AUTO_DJ_MODE]?.let { runCatching { AutoDjMode.valueOf(it) }.getOrNull() }
+            ?: AutoDjMode.SIMILAR
+    }
+
+    val autoDjQueueDepth: Flow<Int> = context.dataStore.data.map { it[KEY_AUTO_DJ_DEPTH] ?: 5 }
+
     suspend fun setAutoDjEnabled(enabled: Boolean) =
         context.dataStore.edit { it[KEY_AUTO_DJ] = enabled }
+
+    suspend fun setAutoDjMode(mode: AutoDjMode) =
+        context.dataStore.edit { it[KEY_AUTO_DJ_MODE] = mode.name }
+
+    suspend fun setAutoDjQueueDepth(depth: Int) =
+        context.dataStore.edit { it[KEY_AUTO_DJ_DEPTH] = depth }
+
+    private val KEY_DJ_TRANSITION = stringPreferencesKey("dj_transition_effect")
+
+    val djTransitionEffect: Flow<DjTransitionEffect> = context.dataStore.data.map { prefs ->
+        prefs[KEY_DJ_TRANSITION]?.let { runCatching { DjTransitionEffect.valueOf(it) }.getOrNull() }
+            ?: DjTransitionEffect.NONE
+    }
+
+    suspend fun setDjTransitionEffect(effect: DjTransitionEffect) =
+        context.dataStore.edit { it[KEY_DJ_TRANSITION] = effect.name }
+
+    // ── Shuffle ───────────────────────────────────────────────────────────────
+
+    private val KEY_SHUFFLE = booleanPreferencesKey("shuffle_enabled")
+
+    val shuffleEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[KEY_SHUFFLE] ?: false }
+
+    suspend fun setShuffleEnabled(enabled: Boolean) =
+        context.dataStore.edit { it[KEY_SHUFFLE] = enabled }
+
+    // ── Last session ──────────────────────────────────────────────────────────
+
+    private val KEY_LAST_SONG_ID = androidx.datastore.preferences.core.longPreferencesKey("last_song_id")
+    private val KEY_LAST_POSITION_MS = androidx.datastore.preferences.core.longPreferencesKey("last_position_ms")
+
+    val lastSongId: Flow<Long> = context.dataStore.data.map { it[KEY_LAST_SONG_ID] ?: -1L }
+    val lastPositionMs: Flow<Long> = context.dataStore.data.map { it[KEY_LAST_POSITION_MS] ?: 0L }
+
+    suspend fun saveLastSongId(id: Long) = context.dataStore.edit { it[KEY_LAST_SONG_ID] = id }
+    suspend fun saveLastPositionMs(ms: Long) = context.dataStore.edit { it[KEY_LAST_POSITION_MS] = ms }
+
+    // ── Playback speed / pitch ────────────────────────────────────────────────
+
+    private val KEY_PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
+    private val KEY_PLAYBACK_PITCH = floatPreferencesKey("playback_pitch")
+
+    val playbackSpeed: Flow<Float> = context.dataStore.data.map { it[KEY_PLAYBACK_SPEED] ?: 1.0f }
+    val playbackPitch: Flow<Float> = context.dataStore.data.map { it[KEY_PLAYBACK_PITCH] ?: 1.0f }
+
+    suspend fun setPlaybackSpeed(speed: Float) = context.dataStore.edit { it[KEY_PLAYBACK_SPEED] = speed }
+    suspend fun setPlaybackPitch(pitch: Float) = context.dataStore.edit { it[KEY_PLAYBACK_PITCH] = pitch }
 }

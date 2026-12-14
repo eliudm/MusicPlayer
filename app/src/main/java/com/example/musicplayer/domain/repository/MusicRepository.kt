@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.Flow
 
 interface MusicRepository {
     fun getSongs(): Flow<List<Song>>
+    /** Asks the system media scanner to index music folders, then reloads. Returns song count. */
+    suspend fun rescanLibrary(): Int
+    /** Re-reads the library from MediaStore (e.g. after storage permission is granted). */
+    fun refreshLibrary()
     fun getAlbums(): Flow<List<Album>>
     fun getPlaylists(): Flow<List<Playlist>>
     fun searchSongs(query: String): Flow<List<Song>>
@@ -34,7 +38,10 @@ interface MusicRepository {
     suspend fun enqueue(song: Song)
     suspend fun deleteSong(song: Song): Boolean
     fun getQueue(): Flow<List<Song>>
+    fun getDjAddedSongIds(): Flow<Set<String>>
     suspend fun moveQueueItem(from: Int, to: Int)
     suspend fun removeFromQueue(index: Int)
     suspend fun clearQueue()
+    suspend fun restoreLastSession()
+    suspend fun savePlaybackPosition(positionMs: Long)
 }

@@ -24,8 +24,56 @@ class LyricsRepositoryImpl @Inject constructor(
 
     private val TAG = "LyricsRepo"
 
-    // Regex to extract: Artist "Song Title" or Artist 'Song Title'
     private val embeddedTitleRegex = Regex("""^(.+?)\s+["'](.+?)["']$""")
+
+    // Strip noise from titles: (feat. ...), [Official Video], (Lyrics), etc.
+    private fun normalizeTitle(title: String) = title
+        .replace(Regex("""\s*[\(\[]feat\.?\s.*?[\)\]]""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s*[\(\[]ft\.?\s.*?[\)\]]""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s*[\(\[](official|lyric|audio|video|hd|hq|mv|live|acoustic|remix|radio edit).*?[\)\]]""", RegexOption.IGNORE_CASE), "")
+        .trim()
+
+    // Keep only the primary artist (before feat./ft./&/,)
+    private fun normalizeArtist(artist: String) = artist
+        .replace(Regex("""\s*(feat\.?|ft\.?)\s.*$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s*[,&].*$"""), "")
+        .trim()
+
+    // Pick the result whose artist+title best matches what we're looking for
+    private fun bestFromArray(json: String?, targetTitle: String, targetArtist: String?): Lyrics? {
+        json ?: return null
+        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return null
+        if (arr.length() == 0) return null
+
+        var bestScore = -1
+        var bestLyrics: Lyrics? = null
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            val rTitle = obj.optString("trackName", "").lowercase().trim()
+            val rArtist = obj.optString("artistName", "").lowercase().trim()
+            val tTitle = targetTitle.lowercase().trim()
+            val tArtist = targetArtist?.lowercase()?.trim() ?: ""
+
+            val titleScore = when {
+                rTitle == tTitle -> 100
+                rTitle.contains(tTitle) || tTitle.contains(rTitle) -> 60
+                else -> 0
+            }
+            val artistScore = when {
+                tArtist.isEmpty() -> 0
+                rArtist == tArtist -> 50
+                rArtist.contains(tArtist) || tArtist.contains(rArtist) -> 25
+                else -> 0
+            }
+            val score = titleScore + artistScore
+            if (score > bestScore) {
+                val lyrics = parseLrcLibObj(obj.toString())
+                if (lyrics != null) { bestScore = score; bestLyrics = lyrics }
+            }
+        }
+        // Require at least a decent title match to avoid completely wrong results
+        return if (bestScore >= 60) bestLyrics else null
+    }
 
     override suspend fun getLyrics(song: Song): Result<Lyrics?> {
         return try {
@@ -76,28 +124,36 @@ class LyricsRepositoryImpl @Inject constructor(
     // ── Main fetch orchestrator ───────────────────────────────────────────────
 
     private suspend fun fetchLyrics(song: Song): Lyrics? {
-        // Determine search parameters — try to handle "Artist "Song"" compilation titles
         val rawTitle = song.title.trim()
         val rawArtist = song.artist.trim().takeIf { it.isNotBlank() && it != "<unknown>" }
 
-        // If title embeds the artist ("Michael Combs "Carry Me Jesus""), extract both
+        val cleanTitle = normalizeTitle(rawTitle)
+        val cleanArtist = rawArtist?.let { normalizeArtist(it) }
+
+        // Handle "Artist "Song Title"" embedded-title compilation format
         val embeddedMatch = embeddedTitleRegex.matchEntire(rawTitle)
         val extractedTitle = embeddedMatch?.groupValues?.get(2)
         val extractedArtist = embeddedMatch?.groupValues?.get(1)
 
-        // 1. Try LRCLIB with original metadata
+        // 1. Original metadata
         fetchFromLrcLib(rawTitle, rawArtist, song.duration)?.let { return it }
 
-        // 2. If we detected embedded artist in title, retry with extracted title/artist
+        // 2. Cleaned title/artist (removes feat., [Official Video], etc.)
+        if (cleanTitle != rawTitle || cleanArtist != rawArtist) {
+            Log.d(TAG, "retrying with cleaned title='$cleanTitle' artist='$cleanArtist'")
+            fetchFromLrcLib(cleanTitle, cleanArtist, song.duration)?.let { return it }
+        }
+
+        // 3. Embedded-artist extraction
         if (extractedTitle != null) {
             Log.d(TAG, "retrying with extracted title='$extractedTitle' artist='$extractedArtist'")
-            fetchFromLrcLib(extractedTitle, extractedArtist ?: rawArtist, song.duration)
+            fetchFromLrcLib(extractedTitle, extractedArtist ?: cleanArtist, song.duration)
                 ?.let { return it }
         }
 
-        // 3. lyrics.ovh fallback (different database, plain text only)
-        val ovhArtist = extractedArtist ?: rawArtist
-        val ovhTitle = extractedTitle ?: rawTitle
+        // 4. lyrics.ovh fallback (plain text, different database)
+        val ovhArtist = extractedArtist ?: cleanArtist
+        val ovhTitle = extractedTitle ?: cleanTitle
         if (ovhArtist != null) {
             fetchFromLyricsOvh(ovhTitle, ovhArtist)?.let { return it }
         }
@@ -131,24 +187,14 @@ class LyricsRepositoryImpl @Inject constructor(
             append("https://lrclib.net/api/search?track_name=${enc(title)}")
             if (artist != null) append("&artist_name=${enc(artist)}")
         }
-        firstFromArray(tryFetch(searchUrl))?.let { return@withContext it }
+        bestFromArray(tryFetch(searchUrl), title, artist)?.let { return@withContext it }
 
         // Strategy 3 — q= combined query
         val q = if (artist != null) "${enc(artist)}+${enc(title)}" else enc(title)
-        firstFromArray(tryFetch("https://lrclib.net/api/search?q=$q"))?.let { return@withContext it }
-
-        // Strategy 4 — title only
-        firstFromArray(tryFetch("https://lrclib.net/api/search?q=${enc(title)}"))
+        bestFromArray(tryFetch("https://lrclib.net/api/search?q=$q"), title, artist)
             ?.let { return@withContext it }
 
         null
-    }
-
-    private fun firstFromArray(json: String?): Lyrics? {
-        json ?: return null
-        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return null
-        if (arr.length() == 0) return null
-        return parseLrcLibObj(arr.getJSONObject(0).toString())
     }
 
     private fun parseLrcLibObj(json: String): Lyrics? {
@@ -169,15 +215,16 @@ class LyricsRepositoryImpl @Inject constructor(
 
     // ── lyrics.ovh fallback ───────────────────────────────────────────────────
 
-    private fun fetchFromLyricsOvh(title: String, artist: String): Lyrics? {
-        Log.d(TAG, "lyrics.ovh: '$title' by '$artist'")
-        val url = "https://api.lyrics.ovh/v1/${enc(artist)}/${enc(title)}"
-        val json = tryFetch(url) ?: return null
-        val text = runCatching { JSONObject(json).getString("lyrics") }.getOrNull()
-        if (text.isNullOrBlank()) return null
-        Log.d(TAG, "lyrics.ovh: found ${text.lines().size} lines")
-        return Lyrics(lines = LrcParser.plainToLines(text), isSynced = false, isManual = false)
-    }
+    private suspend fun fetchFromLyricsOvh(title: String, artist: String): Lyrics? =
+        withContext(Dispatchers.IO) {
+            Log.d(TAG, "lyrics.ovh: '$title' by '$artist'")
+            val url = "https://api.lyrics.ovh/v1/${enc(artist)}/${enc(title)}"
+            val json = tryFetch(url) ?: return@withContext null
+            val text = runCatching { JSONObject(json).getString("lyrics") }.getOrNull()
+            if (text.isNullOrBlank()) return@withContext null
+            Log.d(TAG, "lyrics.ovh: found ${text.lines().size} lines")
+            Lyrics(lines = LrcParser.plainToLines(text), isSynced = false, isManual = false)
+        }
 
     // ── HTTP helper ───────────────────────────────────────────────────────────
 
