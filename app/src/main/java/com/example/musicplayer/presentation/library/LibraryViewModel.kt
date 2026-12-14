@@ -23,7 +23,8 @@ data class LibraryUiState(
     val sortOrder: SortOrder = SortOrder.TITLE_ASC,
     // Derived display data
     val displaySongs: List<Song> = emptyList(),
-    val groupedSongs: Map<String, List<Song>> = emptyMap()
+    val groupedSongs: Map<String, List<Song>> = emptyMap(),
+    val currentSongId: Long? = null
 )
 
 @OptIn(FlowPreview::class)
@@ -39,6 +40,11 @@ class LibraryViewModel @Inject constructor(
     private val searchQuery = MutableStateFlow("")
 
     init {
+        viewModelScope.launch {
+            repository.getCurrentSong().collect { song ->
+                _uiState.update { it.copy(currentSongId = song?.id) }
+            }
+        }
         viewModelScope.launch {
             repository.getSongs().collect { songs ->
                 _uiState.update { it.copy(songs = songs, isLoading = false) }

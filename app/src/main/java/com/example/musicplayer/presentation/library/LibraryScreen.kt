@@ -92,6 +92,7 @@ fun LibraryScreen(
                     } else {
                         SongList(
                             songs = state.displaySongs,
+                            currentSongId = state.currentSongId,
                             onItemClick = { song ->
                                 viewModel.onEvent(LibraryEvent.PlaySong(song))
                                 onSongClick(song)
@@ -111,6 +112,7 @@ fun LibraryScreen(
                     } else {
                         PlaylistList(
                             playlists = state.playlists,
+                            currentSongId = state.currentSongId,
                             onPlaylistSongClick = { song ->
                                 viewModel.onEvent(LibraryEvent.PlaySong(song))
                                 onSongClick(song)
@@ -124,6 +126,7 @@ fun LibraryScreen(
                     } else {
                         GroupedSongList(
                             grouped = state.groupedSongs,
+                            currentSongId = state.currentSongId,
                             onItemClick = { song ->
                                 viewModel.onEvent(LibraryEvent.PlaySong(song))
                                 onSongClick(song)
@@ -188,6 +191,7 @@ private fun SortOrderRow(
 @Composable
 private fun SongList(
     songs: List<Song>,
+    currentSongId: Long?,
     onItemClick: (Song) -> Unit,
     onTrimSong: (Song) -> Unit,
     onArtworkSong: (Song) -> Unit,
@@ -201,6 +205,7 @@ private fun SongList(
             SongListItem(
                 song = song,
                 onClick = { onItemClick(song) },
+                isCurrentSong = song.id == currentSongId,
                 onMenuAction = { action ->
                     when (action) {
                         SongMenuAction.Share -> {
@@ -228,6 +233,7 @@ private fun SongList(
 @Composable
 private fun GroupedSongList(
     grouped: Map<String, List<Song>>,
+    currentSongId: Long?,
     onItemClick: (Song) -> Unit,
     onTrimSong: (Song) -> Unit,
     onArtworkSong: (Song) -> Unit,
@@ -255,6 +261,7 @@ private fun GroupedSongList(
                 SongListItem(
                     song = song,
                     onClick = { onItemClick(song) },
+                    isCurrentSong = song.id == currentSongId,
                     onMenuAction = { action ->
                         when (action) {
                             SongMenuAction.Share -> {
@@ -283,6 +290,7 @@ private fun GroupedSongList(
 @Composable
 private fun PlaylistList(
     playlists: List<Playlist>,
+    currentSongId: Long?,
     onPlaylistSongClick: (Song) -> Unit
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -326,6 +334,7 @@ private fun PlaylistList(
                     SongListItem(
                         song = song,
                         onClick = { onPlaylistSongClick(song) },
+                        isCurrentSong = song.id == currentSongId,
                         onMenuAction = {}
                     )
                     HorizontalDivider(modifier = Modifier.padding(start = 72.dp))
