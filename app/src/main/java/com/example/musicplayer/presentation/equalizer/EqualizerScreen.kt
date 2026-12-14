@@ -95,50 +95,41 @@ fun EqualizerScreen(
             }
 
             EqCard("Bands") {
-                if (state.bands.isEmpty()) {
-                    Text(
-                        "Equalizer not available on this device",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        state.bands.forEachIndexed { index, level ->
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                val db = (level / 100).toInt()
-                                Text(
-                                    text = "${if (db >= 0) "+" else ""}$db",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    textAlign = TextAlign.Center,
-                                    color = if (state.isEnabled)
-                                        MaterialTheme.colorScheme.primary
-                                    else
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                VerticalSlider(
-                                    value = level,
-                                    onValueChange = { if (state.isEnabled) viewModel.setBandLevel(index, it) },
-                                    valueRange = state.bandLevelMin.toFloat()..state.bandLevelMax.toFloat(),
-                                    enabled = state.isEnabled,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                )
-                                Text(
-                                    text = state.bandFrequencies.getOrElse(index) { "${index + 1}" },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1
-                                )
-                            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    state.bands.forEachIndexed { index, level ->
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "${if (level >= 0) "+" else ""}${"%.0f".format(level)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                color = if (state.isEnabled)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            VerticalSlider(
+                                value = level,
+                                onValueChange = { if (state.isEnabled) viewModel.setBandLevel(index, it) },
+                                valueRange = state.bandLevelMin..state.bandLevelMax,
+                                enabled = state.isEnabled,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            )
+                            Text(
+                                text = state.bandFrequencies.getOrElse(index) { "${index + 1}" },
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
@@ -217,7 +208,7 @@ private fun StrengthSlider(value: Float, onValueChange: (Float) -> Unit, enabled
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PresetSelector(presets: List<String>, selectedIndex: Int, onPresetSelected: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }

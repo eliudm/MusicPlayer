@@ -12,8 +12,8 @@ import javax.inject.Inject
 data class EqualizerUiState(
     val bands: List<Float> = emptyList(),
     val bandFrequencies: List<String> = emptyList(),
-    val bandLevelMin: Int = -1500,
-    val bandLevelMax: Int = 1500,
+    val bandLevelMin: Float = -12f,
+    val bandLevelMax: Float = 12f,
     val presets: List<String> = emptyList(),
     val selectedPreset: Int = -1,
     val isEnabled: Boolean = true,
@@ -33,16 +33,16 @@ class EqualizerViewModel @Inject constructor(
     val uiState: StateFlow<EqualizerUiState> = _uiState.asStateFlow()
 
     init {
-        val range = eq.getBandLevelRange()
-        val bands = (0 until eq.bandCount).map { eq.getBandLevel(it).toFloat() }
-        val freqs = (0 until eq.bandCount).map { formatFreqMilliHz(eq.getBandCenterFreq(it)) }
+        val (min, max) = eq.getBandLevelRange()
+        val bands = (0 until eq.bandCount).map { eq.getBandLevel(it) }
+        val freqs = (0 until eq.bandCount).map { eq.getBandFreqLabel(it) }
         _uiState.update {
             it.copy(
                 bands = bands,
                 bandFrequencies = freqs,
-                bandLevelMin = range[0].toInt(),
-                bandLevelMax = range[1].toInt(),
-                presets = eq.presets,
+                bandLevelMin = min,
+                bandLevelMax = max,
+                presets = eq.eqPresets.map { p -> p.name },
                 selectedPreset = eq.getSavedPreset(),
                 isEnabled = eq.isEnabled(),
                 bassBoostStrength = eq.getBassBoostStrength().toFloat(),
@@ -55,7 +55,7 @@ class EqualizerViewModel @Inject constructor(
     }
 
     fun setBandLevel(band: Int, level: Float) {
-        eq.setBandLevel(band, level.toInt().toShort())
+        eq.setBandLevel(band, level)
         _uiState.update {
             val updated = it.bands.toMutableList().also { list -> list[band] = level }
             it.copy(bands = updated, selectedPreset = -1)
@@ -64,7 +64,7 @@ class EqualizerViewModel @Inject constructor(
 
     fun applyPreset(index: Int) {
         eq.applyPreset(index)
-        val bands = (0 until eq.bandCount).map { eq.getBandLevel(it).toFloat() }
+        val bands = (0 until eq.bandCount).map { eq.getBandLevel(it) }
         _uiState.update { it.copy(selectedPreset = index, bands = bands) }
     }
 
@@ -90,15 +90,8 @@ class EqualizerViewModel @Inject constructor(
 
     fun toggleEnabled(enabled: Boolean) {
         eq.setEnabled(enabled)
-        _uiState.update { it.copy(isEnabled = enabled) }
-    }
-}
-
-private fun formatFreqMilliHz(milliHz: Int): String {
-    val hz = milliHz / 1000
-    return when {
-        hz >= 10_000 -> "${hz / 1000}kHz"
-        hz >= 1_000  -> "${hz / 1000}.${(hz % 1000) / 100}kHz"
-        else         -> "${hz}Hz"
+        // Refresh bands since setEnabled zeroes them when disabling
+        val bands = (0 until eq.bandCount).map { eq.getBandLevel(it) }
+        _uiState.update { it.copy(isEnabled = enabled, bands = bands) }
     }
 }
