@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,12 +26,34 @@ fun AddToPlaylistDialog(
     val playlists by viewModel.playlists.collectAsState()
     var showCreateField by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredPlaylists = remember(playlists, searchQuery) {
+        if (searchQuery.isBlank()) playlists
+        else playlists.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add to playlist") },
         text = {
             Column {
+                if (playlists.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search playlists") },
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = null,
+                                modifier = Modifier.size(18.dp))
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                    )
+                }
+
                 if (playlists.isEmpty() && !showCreateField) {
                     Text(
                         "No playlists yet.",
@@ -38,9 +61,9 @@ fun AddToPlaylistDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                } else if (playlists.isNotEmpty()) {
-                    LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
-                        items(playlists, key = { it.id }) { playlist ->
+                } else if (filteredPlaylists.isNotEmpty()) {
+                    LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
+                        items(filteredPlaylists, key = { it.id }) { playlist ->
                             ListItem(
                                 headlineContent = {
                                     Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -64,6 +87,13 @@ fun AddToPlaylistDialog(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                } else if (playlists.isNotEmpty() && searchQuery.isNotBlank()) {
+                    Text(
+                        "No playlists match \"$searchQuery\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
                 }
 
                 if (showCreateField) {

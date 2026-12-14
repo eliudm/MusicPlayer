@@ -13,9 +13,11 @@ import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Queue
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -35,13 +37,24 @@ fun SongListItem(
     song: Song,
     onClick: () -> Unit,
     onMenuAction: (SongMenuAction) -> Unit,
+    isCurrentSong: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
     ListItem(
+        colors = if (isCurrentSong)
+            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+        else
+            ListItemDefaults.colors(),
         headlineContent = {
-            Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                song.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (isCurrentSong) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                fontWeight = if (isCurrentSong) FontWeight.SemiBold else FontWeight.Normal
+            )
         },
         supportingContent = {
             val fmt = song.audioFormat
@@ -74,8 +87,8 @@ fun SongListItem(
         },
         leadingContent = {
             Icon(
-                Icons.Default.MusicNote,
-                contentDescription = null,
+                if (isCurrentSong) Icons.Default.VolumeUp else Icons.Default.MusicNote,
+                contentDescription = if (isCurrentSong) "Now playing" else null,
                 tint = MaterialTheme.colorScheme.primary
             )
         },
