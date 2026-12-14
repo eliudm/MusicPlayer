@@ -616,6 +616,66 @@ val allColorThemes: List<AppColorTheme> = listOf(
         previewPrimary = Color(0xFFB71C1C),
         previewSecondary = Color(0xFFD32F2F),
         previewTertiary = Color(0xFFEF5350)
+    ),
+
+    // ── Vinyl Warm ───────────────────────────────────────────────────────────
+    AppColorTheme(
+        id = "vinyl_warm",
+        name = "Vinyl Warm",
+        emoji = "💿",
+        lightScheme = lightColorScheme(
+            primary = Color(0xFF8A5C00),
+            onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFFFE0A0),
+            onPrimaryContainer = Color(0xFF261800),
+            secondary = Color(0xFF7A5000),
+            onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFFFD9A0),
+            onSecondaryContainer = Color(0xFF221400),
+            tertiary = Color(0xFF9A6800),
+            onTertiary = Color(0xFFFFFFFF),
+            tertiaryContainer = Color(0xFFFFE5B0),
+            onTertiaryContainer = Color(0xFF2A1C00),
+            background = Color(0xFFFFFBF0),
+            onBackground = Color(0xFF1E1800),
+            surface = Color(0xFFFFFBF0),
+            onSurface = Color(0xFF1E1800),
+            surfaceVariant = Color(0xFFF0E0C0),
+            onSurfaceVariant = Color(0xFF4E3C18),
+            outline = Color(0xFF786040),
+            outlineVariant = Color(0xFFD8C898),
+            inverseSurface = Color(0xFF342C00),
+            inverseOnSurface = Color(0xFFFFF3C0),
+            inversePrimary = Color(0xFFFFCC60)
+        ),
+        darkScheme = darkColorScheme(
+            primary = Color(0xFFD97706),
+            onPrimary = Color(0xFF3A2500),
+            primaryContainer = Color(0xFF543800),
+            onPrimaryContainer = Color(0xFFFFE0A0),
+            secondary = Color(0xFFB45309),
+            onSecondary = Color(0xFF3A2000),
+            secondaryContainer = Color(0xFF3A2000),
+            onSecondaryContainer = Color(0xFFFFD0A0),
+            tertiary = Color(0xFFF59E0B),
+            onTertiary = Color(0xFF3A2500),
+            tertiaryContainer = Color(0xFF543800),
+            onTertiaryContainer = Color(0xFFFFEAA0),
+            background = Color(0xFF0E0C0A),
+            onBackground = Color(0xFFF5EDD8),
+            surface = Color(0xFF0E0C0A),
+            onSurface = Color(0xFFF5EDD8),
+            surfaceVariant = Color(0xFF1E1A14),
+            onSurfaceVariant = Color(0xFFD4B88A),
+            outline = Color(0xFF8A6A40),
+            outlineVariant = Color(0xFF2A2218),
+            inverseSurface = Color(0xFFF5EDD8),
+            inverseOnSurface = Color(0xFF0E0C0A),
+            inversePrimary = Color(0xFF8A5C00)
+        ),
+        previewPrimary = Color(0xFFD97706),
+        previewSecondary = Color(0xFFB45309),
+        previewTertiary = Color(0xFFF59E0B)
     )
 )
 

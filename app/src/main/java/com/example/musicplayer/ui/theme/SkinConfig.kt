@@ -5,7 +5,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class PlayerBackground { STANDARD, GRADIENT, ARTWORK }
+enum class PlayerBackground { STANDARD, GRADIENT, ARTWORK, VINYL }
 
 data class SkinConfig(
     val id: String,
@@ -103,6 +103,23 @@ val artworkSkin = SkinConfig(
     playerBackground = PlayerBackground.ARTWORK
 )
 
-val allSkins = listOf(modernSkin, minimalSkin, roundedSkin, gradientSkin, artworkSkin)
+val vinylSkin = SkinConfig(
+    id = "vinyl",
+    name = "Vinyl",
+    description = "Spinning vinyl disc with warm dark editorial layout",
+    emoji = "💿",
+    shapes = Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(16.dp),
+        large = RoundedCornerShape(20.dp),
+        extraLarge = RoundedCornerShape(28.dp)
+    ),
+    cardElevation = 2.dp,
+    cardOutlined = false,
+    playerBackground = PlayerBackground.VINYL
+)
+
+val allSkins = listOf(modernSkin, minimalSkin, roundedSkin, gradientSkin, artworkSkin, vinylSkin)
 
 fun skinById(id: String): SkinConfig = allSkins.find { it.id == id } ?: modernSkin

@@ -198,6 +198,7 @@ private fun PlayerPreview(skin: SkinConfig) {
             )
         )
         PlayerBackground.STANDARD -> Modifier.background(surface)
+        PlayerBackground.VINYL -> Modifier.background(background)
     }
 
     Box(
