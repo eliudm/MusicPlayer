@@ -7,9 +7,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -30,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.*
+import com.example.musicplayer.presentation.common.AddToPlaylistDialog
 import com.example.musicplayer.presentation.queue.QueueScreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.*
@@ -37,6 +41,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -66,6 +73,7 @@ import com.example.musicplayer.presentation.lyrics.LyricsStatus
 import com.example.musicplayer.presentation.lyrics.LyricsViewModel
 import com.example.musicplayer.ui.theme.LocalSkin
 import com.example.musicplayer.ui.theme.PlayerBackground
+import com.example.musicplayer.ui.theme.PlayerBackground.VINYL
 import com.example.musicplayer.util.artworkModel
 import com.example.musicplayer.util.formatDuration
 import kotlin.math.PI
@@ -160,7 +168,7 @@ fun PlayerScreen(
                 listOf(primary.copy(alpha = 0.55f), primary.copy(alpha = 0.15f), background)
             )
         )
-        PlayerBackground.ARTWORK, PlayerBackground.STANDARD -> Modifier.background(background)
+        PlayerBackground.ARTWORK, PlayerBackground.STANDARD, PlayerBackground.VINYL -> Modifier.background(background)
     }
 
     if (showEditDialog) {
@@ -309,13 +317,9 @@ fun PlayerScreen(
                 Spacer(Modifier.height(8.dp))
 
                 PlayerSliderRow(
-                    progress = state.progress,
                     positionMs = state.positionMs,
                     duration = state.currentSong?.duration,
-                    onSeek = { progress ->
-                        val duration = state.currentSong?.duration ?: 0L
-                        viewModel.onEvent(PlayerEvent.Seek((progress * duration).toLong()))
-                    }
+                    onSeek = { ms -> viewModel.onEvent(PlayerEvent.Seek(ms)) }
                 )
 
                 Spacer(Modifier.height(12.dp))
@@ -354,77 +358,140 @@ fun PlayerScreen(
 
                 Spacer(Modifier.height(16.dp))
 
-                val pagerState = rememberPagerState(initialPage = PAGE_IMAGE) { 3 }
+                if (skin.playerBackground == VINYL) {
+                    // ── Vinyl disc ─────────────────────────────────────────────
+                    Box(
+                        modifier = Modifier
+                            .size(260.dp)
+                            .pointerInput(gestureSettings.swipeEnabled) {
+                                if (!gestureSettings.swipeEnabled) return@pointerInput
+                                var totalX = 0f
+                                var totalY = 0f
+                                detectDragGestures(
+                                    onDragStart = { totalX = 0f; totalY = 0f },
+                                    onDragEnd = {
+                                        val threshold = 80.dp.toPx()
+                                        if (abs(totalX) > abs(totalY) && abs(totalX) > threshold) {
+                                            if (totalX < 0) fireGestureAction(GestureAction.SKIP_NEXT)
+                                            else fireGestureAction(GestureAction.SKIP_PREVIOUS)
+                                        } else if (abs(totalY) > abs(totalX) && abs(totalY) > threshold) {
+                                            if (totalY < 0) fireGestureAction(gestureSettings.swipeUpAction)
+                                            else fireGestureAction(gestureSettings.swipeDownAction)
+                                        }
+                                    },
+                                    onDrag = { _, dragAmount ->
+                                        totalX += dragAmount.x
+                                        totalY += dragAmount.y
+                                    }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(240.dp)
+                                .background(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(primary.copy(alpha = 0.08f), Color.Transparent)
+                                    ),
+                                    shape = CircleShape
+                                )
+                        )
+                        VinylDisc(
+                            artworkModel = state.currentSong?.artworkModel(context),
+                            isPlaying = state.isPlaying,
+                            artworkVersion = state.artworkVersion,
+                            modifier = Modifier.size(252.dp)
+                        )
+                    }
 
-                Box(modifier = Modifier.size(260.dp)) {
-                    HorizontalPager(
-                        state = pagerState,
-                        userScrollEnabled = true,
-                        modifier = Modifier.fillMaxSize()
-                    ) { page ->
-                        when (page) {
-                            PAGE_VISUALIZER -> VisualizerPage(
-                                isPlaying = state.isPlaying,
-                                spectrumProvider = viewModel.spectrumProvider,
+                    Spacer(Modifier.height(24.dp))
+
+                    Text(
+                        text = state.currentSong?.title ?: "No song selected",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.5).sp,
+                        lineHeight = 34.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    // ── Original pager ─────────────────────────────────────────
+                    val pagerState = rememberPagerState(initialPage = PAGE_IMAGE) { 3 }
+
+                    Box(modifier = Modifier.size(260.dp)) {
+                        HorizontalPager(
+                            state = pagerState,
+                            userScrollEnabled = true,
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            when (page) {
+                                PAGE_VISUALIZER -> VisualizerPage(
+                                    isPlaying = state.isPlaying,
+                                    spectrumProvider = viewModel.spectrumProvider,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(MaterialTheme.shapes.large)
+                                )
+                                PAGE_IMAGE -> AsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(state.currentSong?.artworkModel(context))
+                                        .memoryCacheKey("art_${state.currentSong?.id}_v${state.artworkVersion}")
+                                        .build(),
+                                    contentDescription = "Album Art",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(MaterialTheme.shapes.large)
+                                )
+                                PAGE_ICON -> StillIconPage(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(MaterialTheme.shapes.large)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(3) { i ->
+                            val selected = pagerState.currentPage == i
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(MaterialTheme.shapes.large)
-                            )
-                            PAGE_IMAGE -> AsyncImage(
-                                model = ImageRequest.Builder(context)
-                                    .data(state.currentSong?.artworkModel(context))
-                                    .memoryCacheKey("art_${state.currentSong?.id}_v${state.artworkVersion}")
-                                    .build(),
-                                contentDescription = "Album Art",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(MaterialTheme.shapes.large)
-                            )
-                            PAGE_ICON -> StillIconPage(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(MaterialTheme.shapes.large)
+                                    .size(if (selected) 10.dp else 7.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+                                    )
+                                    .clickable { scope.launch { pagerState.animateScrollToPage(i) } }
                             )
                         }
                     }
+                    Text(
+                        text = pageLabels[pagerState.currentPage],
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Text(
+                        text = state.currentSong?.title ?: "No song selected",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(3) { i ->
-                        val selected = pagerState.currentPage == i
-                        Box(
-                            modifier = Modifier
-                                .size(if (selected) 10.dp else 7.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
-                                )
-                                .clickable { scope.launch { pagerState.animateScrollToPage(i) } }
-                        )
-                    }
-                }
-                Text(
-                    text = pageLabels[pagerState.currentPage],
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(Modifier.height(16.dp))
-
-                Text(
-                    text = state.currentSong?.title ?: "No song selected",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
                 Text(
                     text = state.currentSong?.artist ?: "",
                     style = MaterialTheme.typography.bodyMedium,
@@ -441,13 +508,9 @@ fun PlayerScreen(
                 Spacer(Modifier.height(20.dp))
 
                 PlayerSliderRow(
-                    progress = state.progress,
                     positionMs = state.positionMs,
                     duration = state.currentSong?.duration,
-                    onSeek = { progress ->
-                        val duration = state.currentSong?.duration ?: 0L
-                        viewModel.onEvent(PlayerEvent.Seek((progress * duration).toLong()))
-                    }
+                    onSeek = { ms -> viewModel.onEvent(PlayerEvent.Seek(ms)) }
                 )
 
                 Spacer(Modifier.height(20.dp))
@@ -563,30 +626,73 @@ private fun CastRouteButton(isCastActive: Boolean) {
 
 @Composable
 private fun PlayerSliderRow(
-    progress: Float,
     positionMs: Long,
     duration: Long?,
-    onSeek: (Float) -> Unit
+    onSeek: (Long) -> Unit
 ) {
+    val durationMs = duration ?: 0L
+    var isDragging by remember { mutableStateOf(false) }
+    var dragPositionMs by remember { mutableLongStateOf(0L) }
+
+    val displayPositionMs = if (isDragging) dragPositionMs else positionMs
+    val sliderProgress = if (durationMs > 0) displayPositionMs.toFloat() / durationMs else 0f
+
     Slider(
-        value = progress,
-        onValueChange = onSeek,
+        value = sliderProgress,
+        onValueChange = { fraction ->
+            isDragging = true
+            dragPositionMs = (fraction * durationMs).toLong()
+        },
+        onValueChangeFinished = {
+            onSeek(dragPositionMs)
+            isDragging = false
+        },
         modifier = Modifier.fillMaxWidth()
     )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        // −10 s
+        IconButton(
+            onClick = { onSeek((positionMs - 10_000L).coerceAtLeast(0L)) },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                Icons.Default.Replay10,
+                contentDescription = "Back 10 seconds",
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         Text(
-            text = positionMs.formatDuration(),
+            text = displayPositionMs.formatDuration(),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (isDragging) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
         )
+
         Text(
             text = duration?.formatDuration() ?: "--:--",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        // +10 s
+        IconButton(
+            onClick = { onSeek((positionMs + 10_000L).coerceAtMost(durationMs)) },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                Icons.Default.Forward10,
+                contentDescription = "Forward 10 seconds",
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -655,22 +761,254 @@ private fun PlayerControls(
 
 @Composable
 private fun PlayerSecondaryRow(onOpenQueue: () -> Unit, onOpenJam: () -> Unit) {
+    var showSpeedSheet by remember { mutableStateOf(false) }
+    var showPlaylistDialog by remember { mutableStateOf(false) }
+    val viewModel: PlayerViewModel = hiltViewModel()
+    val state by viewModel.uiState.collectAsState()
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         FilledTonalIconButton(onClick = onOpenQueue) {
-            Icon(
-                Icons.AutoMirrored.Filled.QueueMusic,
-                contentDescription = "Queue"
+            Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue")
+        }
+        Spacer(Modifier.width(16.dp))
+        FilledTonalIconButton(
+            onClick = { if (state.currentSong != null) showPlaylistDialog = true },
+            enabled = state.currentSong != null
+        ) {
+            Icon(Icons.Default.PlaylistAdd, contentDescription = "Add to playlist")
+        }
+        Spacer(Modifier.width(16.dp))
+        FilledTonalIconButton(onClick = { showSpeedSheet = true }) {
+            Icon(Icons.Default.Speed, contentDescription = "Playback speed")
+        }
+        Spacer(Modifier.width(16.dp))
+        FilledTonalIconButton(onClick = onOpenJam) {
+            Icon(Icons.Default.People, contentDescription = "Jam session")
+        }
+    }
+
+    if (showSpeedSheet) {
+        SpeedPitchSheet(
+            speed = state.playbackSpeed,
+            pitch = state.playbackPitch,
+            onSpeedChange = { viewModel.onEvent(PlayerEvent.SetSpeed(it)) },
+            onPitchChange = { viewModel.onEvent(PlayerEvent.SetPitch(it)) },
+            onDismiss = { showSpeedSheet = false }
+        )
+    }
+
+    if (showPlaylistDialog) {
+        state.currentSong?.let { song ->
+            AddToPlaylistDialog(song = song, onDismiss = { showPlaylistDialog = false })
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SpeedPitchSheet(
+    speed: Float,
+    pitch: Float,
+    onSpeedChange: (Float) -> Unit,
+    onPitchChange: (Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                "Playback",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            // Speed
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Speed",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.width(52.dp)
+                )
+                Slider(
+                    value = speed,
+                    onValueChange = onSpeedChange,
+                    valueRange = 0.5f..2.0f,
+                    steps = 29,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${"%.2f".format(speed)}×",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.width(44.dp),
+                    textAlign = TextAlign.End
+                )
+            }
+
+            // Pitch
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Pitch",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.width(52.dp)
+                )
+                Slider(
+                    value = pitch,
+                    onValueChange = onPitchChange,
+                    valueRange = 0.5f..2.0f,
+                    steps = 29,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${"%.2f".format(pitch)}×",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.width(44.dp),
+                    textAlign = TextAlign.End
+                )
+            }
+
+            // Reset button
+            if (speed != 1f || pitch != 1f) {
+                OutlinedButton(
+                    onClick = { onSpeedChange(1f); onPitchChange(1f) },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text("Reset to normal")
+                }
+            }
+        }
+    }
+}
+
+// ─── Vinyl disc ───────────────────────────────────────────────────────────────
+
+@Composable
+private fun VinylDisc(
+    artworkModel: Any?,
+    isPlaying: Boolean,
+    artworkVersion: Int,
+    modifier: Modifier = Modifier
+) {
+    val angle = remember { Animatable(0f) }
+
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            while (isActive) {
+                val base = angle.value % 360f
+                angle.snapTo(base)
+                angle.animateTo(
+                    targetValue = base + 360f,
+                    animationSpec = tween(durationMillis = 8000, easing = LinearEasing)
+                )
+            }
+        } else {
+            angle.stop()
+        }
+    }
+
+    val ctx = LocalContext.current
+
+    Box(
+        modifier = modifier.clip(CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        // Vinyl grooves
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .rotate(angle.value)
+        ) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val outerR = size.minDimension / 2f
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF2A2420),
+                        Color(0xFF1A1612),
+                        Color(0xFF111111),
+                        Color(0xFF1A1612)
+                    ),
+                    radius = outerR,
+                    center = androidx.compose.ui.geometry.Offset(cx, cy)
+                ),
+                radius = outerR,
+                center = androidx.compose.ui.geometry.Offset(cx, cy)
+            )
+
+            val labelR = outerR * 0.42f
+            val grooveSpan = outerR * 0.95f - labelR
+            for (i in 0..15) {
+                val r = labelR + grooveSpan * (i.toFloat() / 15f)
+                drawCircle(
+                    color = Color.White.copy(alpha = if (i % 2 == 0) 0.04f else 0.015f),
+                    radius = r,
+                    center = androidx.compose.ui.geometry.Offset(cx, cy),
+                    style = Stroke(width = 1f)
+                )
+            }
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.06f), Color.Transparent),
+                    radius = outerR * 0.5f,
+                    center = androidx.compose.ui.geometry.Offset(cx - outerR * 0.3f, cy - outerR * 0.3f)
+                ),
+                radius = outerR,
+                center = androidx.compose.ui.geometry.Offset(cx, cy)
             )
         }
-        Spacer(Modifier.width(24.dp))
-        FilledTonalIconButton(onClick = onOpenJam) {
-            Icon(
-                Icons.Default.People,
-                contentDescription = "Jam session"
+
+        // Center label — album art
+        Box(
+            modifier = Modifier
+                .size(104.dp)
+                .rotate(angle.value)
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (artworkModel != null) {
+                AsyncImage(
+                    model = ImageRequest.Builder(ctx)
+                        .data(artworkModel)
+                        .memoryCacheKey("vinyl_art_$artworkVersion")
+                        .build(),
+                    contentDescription = "Album Art",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFF92400E), Color(0xFFD97706), Color(0xFFB45309))
+                            )
+                        )
+                )
+            }
+            // Spindle hole
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0E0C0A))
             )
         }
     }
@@ -983,10 +1321,25 @@ private fun VisualizerPage(
 
     if (spectrumProvider.isAvailable) {
         val bands by spectrumProvider.bands.collectAsState()
+        // Peak dots: track the highest recent value per bar and let them fall
+        val peaks = remember { FloatArray(SpectrumProvider.BAR_COUNT) }
+        val peakVelocity = remember { FloatArray(SpectrumProvider.BAR_COUNT) }
+        LaunchedEffect(bands) {
+            for (i in bands.indices) {
+                if (bands[i] >= peaks[i]) {
+                    peaks[i] = bands[i]
+                    peakVelocity[i] = 0f
+                } else {
+                    peakVelocity[i] += 0.012f   // gravity
+                    peaks[i] = (peaks[i] - peakVelocity[i]).coerceAtLeast(bands[i])
+                }
+            }
+        }
         androidx.compose.foundation.Canvas(modifier = modifier) {
             drawRect(color = surface)
             drawSpectrum(
                 bands = if (isPlaying) bands else FloatArray(SpectrumProvider.BAR_COUNT) { 0.03f },
+                peaks = if (isPlaying) peaks else null,
                 primary = primary,
                 secondary = secondary
             )
@@ -1016,13 +1369,14 @@ private fun VisualizerPage(
                     0.03f + abs(sin(phase)) * 0.02f
                 }
             }
-            drawSpectrum(bands = fallback, primary = primary, secondary = secondary)
+            drawSpectrum(bands = fallback, peaks = null, primary = primary, secondary = secondary)
         }
     }
 }
 
 private fun DrawScope.drawSpectrum(
     bands: FloatArray,
+    peaks: FloatArray?,
     primary: androidx.compose.ui.graphics.Color,
     secondary: androidx.compose.ui.graphics.Color
 ) {
@@ -1031,10 +1385,11 @@ private fun DrawScope.drawSpectrum(
     val gap = barWidth * 0.75f
     val totalWidth = count * (barWidth + gap) - gap
     val startX = (size.width - totalWidth) / 2f
+    val usableHeight = size.height * 0.88f
 
     bands.forEachIndexed { i, height ->
         val h = height.coerceIn(0.02f, 1f)
-        val barH = size.height * 0.88f * h
+        val barH = usableHeight * h
         val x = startX + i * (barWidth + gap)
         val y = size.height - barH
         val barColor = androidx.compose.ui.graphics.lerp(secondary, primary, h)
@@ -1044,6 +1399,17 @@ private fun DrawScope.drawSpectrum(
             size = Size(barWidth, barH),
             cornerRadius = CornerRadius(barWidth / 2f)
         )
+        // Peak dot — a small cap that hangs above the bar then falls
+        if (peaks != null) {
+            val peakH = (peaks[i]).coerceIn(0.02f, 1f)
+            val dotY = size.height - usableHeight * peakH - barWidth * 0.6f
+            drawRoundRect(
+                color = primary.copy(alpha = 0.9f),
+                topLeft = Offset(x, dotY),
+                size = Size(barWidth, barWidth * 0.45f),
+                cornerRadius = CornerRadius(barWidth / 2f)
+            )
+        }
     }
 }
 

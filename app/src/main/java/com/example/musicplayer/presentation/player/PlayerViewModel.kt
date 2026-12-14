@@ -5,6 +5,7 @@ import android.media.AudioManager
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import com.example.musicplayer.data.preferences.AppPreferences
 import com.example.musicplayer.service.PlayerController
@@ -89,6 +90,19 @@ class PlayerViewModel @Inject constructor(
     }
 
     init {
+        // Sync shuffle/repeat UI state from the live player (ExoPlayer is a singleton
+        // that outlives the ViewModel, so its state may differ from the UI defaults).
+        _uiState.update {
+            it.copy(
+                shuffleEnabled = player.shuffleModeEnabled,
+                repeatMode = when (player.repeatMode) {
+                    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                    else -> RepeatMode.OFF
+                }
+            )
+        }
+
         viewModelScope.launch {
             getQueue().collect { songs ->
                 _uiState.update { it.copy(queue = songs) }
@@ -110,6 +124,7 @@ class PlayerViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            var lastSavedPositionMs = 0L
             while (true) {
                 delay(100)
                 if (player.isPlaying) {
@@ -125,11 +140,24 @@ class PlayerViewModel @Inject constructor(
                             player.volume = (remaining.toFloat() / fadeMs).coerceIn(0.05f, 1f)
                         }
                     }
+
+                    if (pos - lastSavedPositionMs >= 5_000L) {
+                        lastSavedPositionMs = pos
+                        viewModelScope.launch { repository.savePlaybackPosition(pos) }
+                    }
                 }
             }
         }
         viewModelScope.launch(Dispatchers.Main) {
             player.addListener(completionListener)
+        }
+        viewModelScope.launch {
+            val speed = prefs.playbackSpeed.first()
+            val pitch = prefs.playbackPitch.first()
+            _uiState.update { it.copy(playbackSpeed = speed, playbackPitch = pitch) }
+            if (speed != 1.0f || pitch != 1.0f) {
+                player.playbackParameters = PlaybackParameters(speed, pitch)
+            }
         }
     }
 
@@ -148,7 +176,7 @@ class PlayerViewModel @Inject constructor(
                 }
                 _uiState.update { it.copy(unsupportedFormatMessage = null) }
                 resetVolume()
-                val allSongs = repository.getSongs().first()
+                val allSongs = repository.getSongs().first().sortedBy { it.title.lowercase() }
                 val idx = allSongs.indexOfFirst { it.id == event.song.id }
                 if (idx >= 0) {
                     repository.playWithQueue(allSongs, idx)
@@ -162,8 +190,23 @@ class PlayerViewModel @Inject constructor(
                 _uiState.update { it.copy(positionMs = event.position, progress = event.position.toFloat() / duration) }
             }
             is PlayerEvent.TogglePlayPause -> {
-                if (_uiState.value.isPlaying) viewModelScope.launch { repository.pause() }
-                else player.play()
+                when {
+                    _uiState.value.isPlaying -> viewModelScope.launch { repository.pause() }
+                    _uiState.value.currentSong == null -> viewModelScope.launch {
+                        val allSongs = repository.getSongs().first().sortedBy { it.title.lowercase() }
+                        if (allSongs.isNotEmpty()) {
+                            resetVolume()
+                            repository.playWithQueue(allSongs, 0)
+                        }
+                    }
+                    player.playbackState == Player.STATE_ENDED -> {
+                        // Playlist finished — restart from the first track
+                        resetVolume()
+                        player.seekTo(0, 0L)
+                        player.play()
+                    }
+                    else -> player.play()
+                }
             }
             is PlayerEvent.ToggleFav -> viewModelScope.launch {
                 val song = _uiState.value.currentSong ?: return@launch
@@ -176,6 +219,7 @@ class PlayerViewModel @Inject constructor(
                 val newShuffle = !_uiState.value.shuffleEnabled
                 _uiState.update { it.copy(shuffleEnabled = newShuffle) }
                 player.shuffleModeEnabled = newShuffle
+                viewModelScope.launch { prefs.setShuffleEnabled(newShuffle) }
             }
             is PlayerEvent.CycleRepeat -> {
                 val newMode = when (_uiState.value.repeatMode) {
@@ -189,6 +233,18 @@ class PlayerViewModel @Inject constructor(
                     RepeatMode.ALL -> Player.REPEAT_MODE_ALL
                     RepeatMode.OFF -> Player.REPEAT_MODE_OFF
                 }
+            }
+            is PlayerEvent.SetSpeed -> {
+                val params = PlaybackParameters(event.speed, _uiState.value.playbackPitch)
+                player.playbackParameters = params
+                _uiState.update { it.copy(playbackSpeed = event.speed) }
+                viewModelScope.launch { prefs.setPlaybackSpeed(event.speed) }
+            }
+            is PlayerEvent.SetPitch -> {
+                val params = PlaybackParameters(_uiState.value.playbackSpeed, event.pitch)
+                player.playbackParameters = params
+                _uiState.update { it.copy(playbackPitch = event.pitch) }
+                viewModelScope.launch { prefs.setPlaybackPitch(event.pitch) }
             }
         }
     }
