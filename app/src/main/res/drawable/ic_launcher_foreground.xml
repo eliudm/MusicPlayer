@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Music note icon centered in the 108dp safe zone -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,27 L54,63 C52,61 49,60 46,60 C40,60 36,64 36,70 C36,76 40,80 46,80 C52,80 56,76 56,70 L56,37 L68,33 L68,27 Z" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M55,26 a30,30 0 1 1 0,60 a30,30 0 1 1 0,-60 z" android:fillColor="#000000" android:fillAlpha="0.18"/>
+    <path android:pathData="M54,24 a30,30 0 1 1 0,60 a30,30 0 1 1 0,-60 z" android:fillColor="#141414"/>
+    <path android:pathData="M54,28 a26,26 0 1 1 0,52 a26,26 0 1 1 0,-52 z" android:strokeColor="#FFFFFF" android:strokeAlpha="0.13" android:strokeWidth="0.6"/>
+    <path android:pathData="M54,31.5 a22.5,22.5 0 1 1 0,45.0 a22.5,22.5 0 1 1 0,-45.0 z" android:strokeColor="#FFFFFF" android:strokeAlpha="0.13" android:strokeWidth="0.6"/>
+    <path android:pathData="M54,35 a19,19 0 1 1 0,38 a19,19 0 1 1 0,-38 z" android:strokeColor="#FFFFFF" android:strokeAlpha="0.13" android:strokeWidth="0.6"/>
+    <path android:pathData="M54,38.5 a15.5,15.5 0 1 1 0,31.0 a15.5,15.5 0 1 1 0,-31.0 z" android:strokeColor="#FFFFFF" android:strokeAlpha="0.13" android:strokeWidth="0.6"/>
+    <path android:pathData="M54,54 L33.5,32.8 A29.5,29.5 0 0 1 48.9,25 Z" android:fillColor="#FFFFFF" android:fillAlpha="0.10"/>
+    <path android:pathData="M54,42.5 a11.5,11.5 0 1 1 0,23.0 a11.5,11.5 0 1 1 0,-23.0 z" android:fillColor="#FFC93C"/>
+    <path android:pathData="M50.5,48 L61,54 L50.5,60 Z" android:fillColor="#141414"/>
 </vector>
