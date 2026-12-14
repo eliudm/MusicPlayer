@@ -3,9 +3,16 @@ package com.example.musicplayer
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -16,7 +23,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavType
@@ -32,6 +44,8 @@ import com.example.musicplayer.presentation.dashboard.DashboardScreen
 import com.example.musicplayer.presentation.drawer.AppDrawer
 import com.example.musicplayer.presentation.drawer.DrawerViewModel
 import com.example.musicplayer.presentation.equalizer.EqualizerScreen
+import com.example.musicplayer.presentation.soundeffects.SoundEffectScreen
+import com.example.musicplayer.presentation.welcome.WelcomeScreen
 import com.example.musicplayer.presentation.folder.FolderSongsScreen
 import com.example.musicplayer.presentation.help.HelpScreen
 import com.example.musicplayer.presentation.library.LibraryScreen
@@ -53,17 +67,30 @@ import com.example.musicplayer.ui.theme.MusicPlayerTheme
 import com.example.musicplayer.ui.theme.allColorThemes
 import com.example.musicplayer.ui.theme.allSkins
 import dagger.hilt.android.AndroidEntryPoint
+import com.example.musicplayer.domain.repository.MusicRepository
+import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject lateinit var musicRepository: MusicRepository
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* library screen handles media result via its own LaunchedEffect */ }
+    ) { results ->
+        // The library is first read before the user answers, so reload once access is granted
+        val audioPermission =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) android.Manifest.permission.READ_MEDIA_AUDIO
+            else android.Manifest.permission.READ_EXTERNAL_STORAGE
+        if (results[audioPermission] == true) musicRepository.refreshLibrary()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Draw behind the status/navigation bars so they take each screen's own background
+        enableEdgeToEdge()
         requestPermissionsIfNeeded()
         setContent {
             val drawerViewModel: DrawerViewModel = hiltViewModel()
@@ -130,6 +157,18 @@ private fun MusicPlayerMainScreen(
         currentDestination?.hierarchy?.any { it.route == route } == true
     }
     val onPlayerScreen = currentRoute == "player"
+    val onWelcomeScreen = currentRoute == "welcome"
+
+    // Status bar icons: white over the welcome gradient, otherwise contrast with the app background
+    val view = LocalView.current
+    val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    SideEffect {
+        val window = (view.context as? ComponentActivity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !onWelcomeScreen && lightBackground
+            isAppearanceLightNavigationBars = lightBackground
+        }
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -138,9 +177,9 @@ private fun MusicPlayerMainScreen(
                 themeMode = themeMode,
                 pauseOnDetach = pauseOnDetach,
                 colorThemeName = allColorThemes.find { it.id == colorThemeId }
-                    ?.let { "${it.emoji} ${it.name}" } ?: "💜 Purple Haze",
+                    ?.let { "${it.emoji} ${it.name}" } ?: "ðŸ’œ Purple Haze",
                 skinName = allSkins.find { it.id == skinId }
-                    ?.let { "${it.emoji}  ${it.name}" } ?: "✦  Modern",
+                    ?.let { "${it.emoji}  ${it.name}" } ?: "âœ¦  Modern",
                 onThemeSelected = { drawerViewModel.setThemeMode(it) },
                 onTogglePauseOnDetach = { drawerViewModel.togglePauseOnDetach() },
                 onScanMusic = { drawerViewModel.scanMusic() },
@@ -155,13 +194,28 @@ private fun MusicPlayerMainScreen(
         }
     ) {
         Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { scaffoldPadding ->
+            // Welcome screen fills the whole display (behind the bars) to match the splash.
+            // On tab screens the top navigation bar extends behind the status bar itself;
+            // every other screen is inset clear of the system bars.
+            val layoutDirection = LocalLayoutDirection.current
+            val contentPadding = when {
+                onWelcomeScreen -> PaddingValues()
+                showNav -> PaddingValues(
+                    start = scaffoldPadding.calculateStartPadding(layoutDirection),
+                    end = scaffoldPadding.calculateEndPadding(layoutDirection),
+                    bottom = scaffoldPadding.calculateBottomPadding()
+                )
+                else -> scaffoldPadding
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(scaffoldPadding)
+                    .padding(contentPadding)
+                    .consumeWindowInsets(contentPadding)
             ) {
-                if (showNav) {
-                    NavigationBar {
+                if (showNav && !onWelcomeScreen) {
+                    // Sits at the top: pads for the status bar (so its color fills it), not the bottom bars
+                    NavigationBar(windowInsets = WindowInsets.statusBars) {
                         NavigationBarItem(
                             icon = { Icon(Icons.Default.Menu, contentDescription = "Menu") },
                             label = { Text("Menu") },
@@ -191,9 +245,20 @@ private fun MusicPlayerMainScreen(
 
                 NavHost(
                     navController = navController,
-                    startDestination = "dashboard",
-                    modifier = Modifier.weight(1f)
+                    startDestination = "welcome",
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(if (showNav) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)
                 ) {
+                    composable("welcome") {
+                        WelcomeScreen(
+                            onFinished = {
+                                navController.navigate("dashboard") {
+                                    popUpTo("welcome") { inclusive = true }
+                                }
+                            }
+                        )
+                    }
                     composable("dashboard") {
                         DashboardScreen(
                             onSongClick = { navController.navigate("player") { launchSingleTop = true } },
@@ -238,7 +303,8 @@ private fun MusicPlayerMainScreen(
                             onNavigateToEqualizer = { navController.navigate("equalizer") },
                             onNavigateToScanFilters = { navController.navigate("scan_filters") },
                             onNavigateToBackup = { navController.navigate("backup") },
-                            onNavigateToGestureSettings = { navController.navigate("gesture_settings") }
+                            onNavigateToGestureSettings = { navController.navigate("gesture_settings") },
+                            onNavigateToSoundEffects = { navController.navigate("sound_effects") }
                         )
                     }
                     composable("gesture_settings") {
@@ -255,6 +321,9 @@ private fun MusicPlayerMainScreen(
                     }
                     composable("equalizer") {
                         EqualizerScreen(onNavigateBack = { navController.popBackStack() })
+                    }
+                    composable("sound_effects") {
+                        SoundEffectScreen(onNavigateBack = { navController.popBackStack() })
                     }
                     composable("help") {
                         HelpScreen(onNavigateBack = { navController.popBackStack() })
@@ -300,7 +369,7 @@ private fun MusicPlayerMainScreen(
                     }
                 }
 
-                if (showNav && !onPlayerScreen) {
+                if (showNav && !onPlayerScreen && !onWelcomeScreen) {
                     miniPlayerState.currentSong?.let { song ->
                         MiniPlayer(
                             currentSong = song,
