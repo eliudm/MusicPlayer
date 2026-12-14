@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.musicplayer.data.preferences.AppPreferences
+import com.example.musicplayer.domain.model.DjTransitionEffect
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,8 @@ class SettingsViewModel @Inject constructor(
     data class State(
         val crossfadeEnabled: Boolean = false,
         val crossfadeDurationSec: Float = 3f,
+        val autoDjQueueDepth: Int = 5,
+        val djTransitionEffect: DjTransitionEffect = DjTransitionEffect.NONE,
         val outputSampleRateHz: Int = 0,
         val hasUsbDac: Boolean = false,
         val hasHighResPlatform: Boolean = false
@@ -38,6 +41,16 @@ class SettingsViewModel @Inject constructor(
                 enabled to duration
             }.collect { (enabled, duration) ->
                 _state.update { it.copy(crossfadeEnabled = enabled, crossfadeDurationSec = duration) }
+            }
+        }
+        viewModelScope.launch {
+            prefs.autoDjQueueDepth.collect { depth ->
+                _state.update { it.copy(autoDjQueueDepth = depth) }
+            }
+        }
+        viewModelScope.launch {
+            prefs.djTransitionEffect.collect { effect ->
+                _state.update { it.copy(djTransitionEffect = effect) }
             }
         }
         detectAudioCapabilities()
@@ -72,4 +85,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setCrossfadeDuration(seconds: Float) =
         viewModelScope.launch { prefs.setCrossfadeDuration(seconds) }
+
+    fun setAutoDjQueueDepth(depth: Int) =
+        viewModelScope.launch { prefs.setAutoDjQueueDepth(depth) }
+
+    fun setDjTransitionEffect(effect: DjTransitionEffect) =
+        viewModelScope.launch { prefs.setDjTransitionEffect(effect) }
 }

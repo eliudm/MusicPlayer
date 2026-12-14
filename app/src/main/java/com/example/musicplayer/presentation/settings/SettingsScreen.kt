@@ -3,19 +3,24 @@ package com.example.musicplayer.presentation.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.musicplayer.domain.model.DjTransitionEffect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,6 +30,7 @@ fun SettingsScreen(
     onNavigateToScanFilters: () -> Unit = {},
     onNavigateToBackup: () -> Unit = {},
     onNavigateToGestureSettings: () -> Unit = {},
+    onNavigateToSoundEffects: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -60,6 +66,21 @@ fun SettingsScreen(
                         Icon(Icons.Default.ChevronRight, contentDescription = null)
                     },
                     modifier = Modifier.clickableListItem(onClick = onNavigateToEqualizer)
+                )
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text("Sound Effects") },
+                    supportingContent = { Text("Apply preset sound effects to your music") },
+                    leadingContent = {
+                        Icon(Icons.Default.MusicNote, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary)
+                    },
+                    trailingContent = {
+                        Icon(Icons.Default.ChevronRight, contentDescription = null)
+                    },
+                    modifier = Modifier.clickableListItem(onClick = onNavigateToSoundEffects)
                 )
             }
 
@@ -142,6 +163,63 @@ fun SettingsScreen(
                             valueRange = 1f..10f,
                             steps = 8
                         )
+                    }
+                }
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        Text(
+                            "Transition Effect",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(DjTransitionEffect.entries) { effect ->
+                                FilterChip(
+                                    selected = state.djTransitionEffect == effect,
+                                    onClick = { viewModel.setDjTransitionEffect(effect) },
+                                    label = { Text(effect.label) }
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            when (state.djTransitionEffect) {
+                                DjTransitionEffect.NONE -> "Equal-power crossfade — constant loudness, no dip"
+                                DjTransitionEffect.FILTER_SWEEP -> "Outgoing closes to bass-only while incoming opens from treble — classic club DJ filter"
+                                DjTransitionEffect.BASS_SWAP -> "Bass fades out on outgoing, builds in on incoming — prevents double-kick clash"
+                                DjTransitionEffect.ECHO -> "Reverb builds from small room to large hall as the outgoing track fades into the distance"
+                                DjTransitionEffect.LONG_HORIZON -> "Plate reverb fires immediately on outgoing while incoming rises from shimmer to full"
+                                DjTransitionEffect.RISER -> "Outgoing fades to bass-only as incoming rises from bright highs — energetic upward sweep"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text("Auto DJ Queue Depth") },
+                    supportingContent = { Text("Songs to keep queued ahead: ${state.autoDjQueueDepth}") }
+                )
+            }
+            item {
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Slider(
+                        value = state.autoDjQueueDepth.toFloat(),
+                        onValueChange = { viewModel.setAutoDjQueueDepth(it.toInt()) },
+                        valueRange = 3f..10f,
+                        steps = 6
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("3", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("10", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
