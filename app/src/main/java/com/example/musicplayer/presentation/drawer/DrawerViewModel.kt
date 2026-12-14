@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.musicplayer.data.preferences.AppPreferences
 import com.example.musicplayer.data.preferences.ThemeMode
+import com.example.musicplayer.domain.repository.MusicRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,7 +18,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class DrawerViewModel @Inject constructor(
-    private val prefs: AppPreferences
+    private val prefs: AppPreferences,
+    private val repository: MusicRepository
 ) : ViewModel() {
 
     val themeMode: StateFlow<ThemeMode> = prefs.themeMode
@@ -51,8 +53,20 @@ class DrawerViewModel @Inject constructor(
         prefs.setSkinId(id)
     }
 
-    fun scanMusic() = viewModelScope.launch {
-        _scanMessage.value = "Library scan complete"
+    private var isScanning = false
+
+    fun scanMusic() {
+        if (isScanning) return
+        isScanning = true
+        _scanMessage.value = "Scanning for music…"
+        viewModelScope.launch {
+            val count = runCatching { repository.rescanLibrary() }
+            isScanning = false
+            _scanMessage.value = count.fold(
+                onSuccess = { "Scan complete: $it ${if (it == 1) "song" else "songs"} found" },
+                onFailure = { "Scan failed: ${it.message}" }
+            )
+        }
     }
 
     fun clearScanMessage() { _scanMessage.value = null }
