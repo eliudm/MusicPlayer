@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Music Player</string>
+    <string name="app_name">Sautiva Music Player</string>
     <string name="notification_channel_name">Music Playback</string>
     <string name="notification_channel_desc">Shows current playback track</string>
     <string name="permission_rationale">Storage access is required to scan your music library.</string>
